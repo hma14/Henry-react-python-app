@@ -26,7 +26,8 @@ from ai_preprocess_data.data_preprocess import preprocess_data
 from ai_preprocess_data.gen_lotto_draws import *
 
 from ai_model_training.scikit_learn_training import train_scikit_learn_model
-from ai_model_training.train_ai_model_lstm import training_LSTM_model 
+from ai_model_training.train_ai_model_lstm import training_LSTM_model
+ 
 from ai_prediction.ai_predict_next_draw import predict_next_draw
 from ai_model_training.train_pipeline_model import train_pipeline_model    
 from ai_model_training.train_ai_model_pipeline import training_lottery_model_Pipeline
@@ -44,6 +45,8 @@ from routes.ImageMetadata import image_bp
 from dotenv import load_dotenv
 from db.get_prediction_from_db import get_prediction_from_db
 from db.save_trainings_to_db import save_prediction_to_db
+from db.training_type import TrainingType
+
 
 
 sys.path.append(os.path.abspath(os.path.dirname(__file__)))
@@ -100,13 +103,6 @@ lotto_table_map = {
 }
 
 
-training_type = {
-    1: 'LightGBM',  
-    2: 'Pipeline',
-    3: 'LSTM'
-}
-
-
 def get_table_name(lotto_id):
     lotto_table_map = {
         1: 'BC49',
@@ -141,6 +137,19 @@ def proxy(path):
     )
     return response.content, response.status_code
 
+def training_model_lgbm(lotto_id, to_draw_number, version):
+    table_name = get_table_name(lotto_id)
+    X_new, top_hit_numbers, metrics, feature_importance = get_prediction_from_db(lotto_id, to_draw_number, version, TrainingType.LIGHTGBM.value)
+    
+    if X_new is None:            
+        X_new, top_hit_numbers, model = train_ai_model_LightGBM(table_name, lotto_id, to_draw_number)
+        save_prediction_to_db(lotto_id, to_draw_number, version, X_new, 
+                              top_hit_numbers, 
+                              feature_importance, metrics,
+                              TrainingType.LIGHTGBM.value)
+        top_hit_numbers = [to_py(x) for x in top_hit_numbers] if top_hit_numbers is not None else []
+    
+    return X_new, top_hit_numbers
 
 
 @app.route('/api/predict_next_draw_lgbm', methods=['GET'])
@@ -150,13 +159,14 @@ def ai_predict_next_draw_lgbm():
     lotto_id = int(request.args.get('lotto_name', 1))
     to_draw_number = int(request.args.get('drawNumber', 1))
     num_range = get_lotto_number_range(lotto_name=lotto_id)
-    table_name = get_table_name(lotto_id)
+    version = 1   # ← change when retraining logic changes
     
-    X_new, top_hit_numbers = train_ai_model_LightGBM(table_name, lotto_id, to_draw_number)
-    
+    X_new, top_hit_numbers = training_model_lgbm(lotto_id, to_draw_number, version)
     img_base64 = plot(X_new, num_range, width=10, height=3)
-    
-    return jsonify({'image': img_base64, 'numbers': top_hit_numbers.tolist() })     
+    if top_hit_numbers is None :
+        top_hit_numbers = []
+    return jsonify({'image': img_base64, 'numbers': list(top_hit_numbers)})  
+
 
     
 
@@ -167,56 +177,37 @@ def train_multi_models():
     to_draw_number = int(request.args.get('drawNumber', 1)) 
     num_range = get_lotto_number_range(lotto_name=lotto_id)
     table_name = get_table_name(lotto_id)
+    version = 1   # ← change when retraining logic changes
 
-    model_config = {
-        'class_weight': 'balanced_subsample',
-        'n_estimators': 200,
-        'max_depth': 10,
-        'sampling_ratio': 0.5
-    }
+
+    # Pipeline model
+    X_new, top_hit_numbers_pipeline, metrics, feature_importance  = training_Model_pipeline(lotto_id, to_draw_number, version)
     
-    X_train, X_test, y_train, y_test = preprocess_data(table_name, lotto_id, to_draw_number)
-    
-    predict_pipeline, metrics, feature_importance_json = train_pipeline_model(X_train, y_train, model_config)
-    
-    X_new, top_hit_numbers = predict_lottery_draw(predict_pipeline, X_test)
-    
-    # Train Pipleline model
-    metrics, feature_importance_json, X_new, top_hit_numbers_pipeline = training_lottery_model_Pipeline(
-        X_train, 
-        y_train, 
-        model_config
-    )
-    
+    # save the result to Plot image
     img_base64_pipeline = plot(X_new,num_range, width=10, height=2)
     
-        
-    X_new, nutop_hit_numbers_lstm = training_LSTM_model(
-        X_train, 
-        X_test,
-        y_train, 
-        y_test,
-        lookback_window=100, 
-        epochs=20
-    )
+    #LSTM model
+    X_new, top_hit_numbers_lstm = training_model_lstm(lotto_id, to_draw_number, version)   
     
     # save the result to Plot image
     img_base64_lstm = plot(X_new, num_range, width=10, height=2)
     
-
-    X_new, top_hit_numbers_lgbm = train_ai_model_LightGBM(table_name, lotto_id, to_draw_number)
+    #LightGBM model
+    #X_new, top_hit_numbers_lgbm = train_ai_model_LightGBM(table_name, lotto_id, to_draw_number)
+    
+    X_new, top_hit_numbers_lgbm = training_model_lgbm(lotto_id, to_draw_number, version)
     
     img_base64_lgbm = plot(X_new, num_range, width=10, height=2)
     
     full_range = set(range(1, num_range + 1))
-    top_hit_numbers = [top_hit_numbers_pipeline.tolist(), nutop_hit_numbers_lstm.tolist(), top_hit_numbers_lgbm.tolist()]
+    top_hit_numbers = [top_hit_numbers_pipeline, top_hit_numbers_lstm, top_hit_numbers_lgbm]
     missed_numbers = sorted(full_range - {num for sublist in top_hit_numbers for num in sublist}, reverse=False)
     
     images = [img_base64_pipeline, img_base64_lstm, img_base64_lgbm]
     
     model_names = ['Pipeline', 'LSTM', 'LightGBM']
     
-    return jsonify({'numbers': top_hit_numbers, 'images': images, 'metrics': metrics, 'feature_importance': feature_importance_json, 'missed_numbers':  missed_numbers, 'model_names': model_names})     
+    return jsonify({'numbers': top_hit_numbers, 'images': images, 'metrics': metrics, 'feature_importance': feature_importance, 'missed_numbers':  missed_numbers, 'model_names': model_names})     
     
 
 def to_py(v):
@@ -224,14 +215,9 @@ def to_py(v):
         return int(v)
     return float(v) if isinstance(v, (np.floating,)) else v
 
-@app.route('/api/train_lottery_model', methods=['GET'])
-def train_lottery_model():
-    lotto_id = int(request.args.get('lotto_name', 1))
-    to_draw_number = int(request.args.get('drawNumber', 1)) 
-    num_range = get_lotto_number_range(lotto_name=lotto_id)
-    table_name = get_table_name(lotto_id)
-    version = 1   # ← change when retraining logic changes
 
+def training_Model_pipeline(lotto_id, to_draw_number, version):
+    table_name = get_table_name(lotto_id)
     model_config = {
         'class_weight': 'balanced_subsample',
         'n_estimators': 200,
@@ -239,13 +225,13 @@ def train_lottery_model():
         'sampling_ratio': 0.5
     }
     
-    X_new, top_hit_numbers, metrics, feature_importance = get_prediction_from_db(lotto_id, to_draw_number, version)
+    X_new, top_hit_numbers, metrics, feature_importance = get_prediction_from_db(lotto_id, to_draw_number, version, TrainingType.PIPELINE.value)
 
     if X_new is None:        
         X_train, X_test, y_train, y_test = preprocess_data(table_name, lotto_id, to_draw_number)
         
         if X_train is None or y_train is None or X_test is None or y_test is None:
-            return jsonify({'error': 'Data preprocessing failed.'}), 500
+            return jsonify({'error': 'Data preprocessing failed.'}), 500, None, None
         
         result = train_pipeline_model(X_train, y_train, model_config)
         predict_pipeline = result["predict_pipeline"]
@@ -253,18 +239,30 @@ def train_lottery_model():
         feature_importance = result["feature_importance"]
         
         X_new, top_hit_numbers = predict_lottery_draw(predict_pipeline, X_test)
-    
         save_prediction_to_db(lotto_id, to_draw_number, version, X_new, 
                               top_hit_numbers, 
-                              feature_importance, metrics)
+                              feature_importance, metrics,
+                              TrainingType.PIPELINE.value)
         top_hit_numbers = [to_py(x) for x in top_hit_numbers] if top_hit_numbers is not None else []
+        
+    return X_new, top_hit_numbers, metrics, feature_importance
+
+
+@app.route('/api/train_lottery_model', methods=['GET'])
+def train_lottery_model():
+    lotto_id = int(request.args.get('lotto_name', 1))
+    to_draw_number = int(request.args.get('drawNumber', 1)) 
+    num_range = get_lotto_number_range(lotto_name=lotto_id)
+    version = 1   # ← change when retraining logic changes
+    
+    X_new, top_hit_numbers, metrics, feature_importance  = training_Model_pipeline(lotto_id, to_draw_number, version)
     
     img_base64 = plot(X_new, num_range, width=10, height=3)
     if top_hit_numbers is None :
         top_hit_numbers = []
         
     
-    return jsonify({'numbers': list(top_hit_numbers),  'image': img_base64, 'metrics': metrics, 'feature_importance': feature_importance })     
+    return jsonify({'numbers': top_hit_numbers,  'image': img_base64, 'metrics': metrics, 'feature_importance': feature_importance })     
 
 
 @app.route('/api/train_scikit_learn_model', methods=['GET'])
@@ -299,44 +297,51 @@ def scikit_learn_training_model():
     
     return jsonify(response)
 
-@app.route('/api/lstm_predict_next_draw', methods=['GET'])
-def train_LSTM_model():
-    lotto_id = int(request.args.get('lotto_name', 1))
-    num_range = get_lotto_number_range(lotto_name=lotto_id)
-    table_name = get_table_name(lotto_id)
-    to_draw_number = int(request.args.get('drawNumber', 1))
-    version = 1   # ← change when retraining logic changes
-        
-    X_new, top_hit_numbers, metrics, feature_importance = get_prediction_from_db(lotto_id, to_draw_number, version)
+def training_model_lstm(lotto_id, to_draw_number, version):
+    
+    table_name = get_table_name(lotto_id)   
+    X_new, top_hit_numbers, metrics, feature_importance = get_prediction_from_db(lotto_id, to_draw_number, version, TrainingType.LSTM.value)
 
     if X_new is None:    
         X_train, X_test, y_train, y_test = preprocess_data(table_name, lotto_id, to_draw_number)
         
         if X_train is None or y_train is None or X_test is None or y_test is None:
             return jsonify({'error': 'Data preprocessing failed.'}), 500
-
-            
+         
         X_new, top_hit_numbers = training_LSTM_model(
             X_train, 
             X_test,
             y_train, 
             y_test,
             lookback_window=100, 
-            epochs=20
+            epochs=5
         )
 
         save_prediction_to_db(lotto_id, to_draw_number, version, X_new, 
                               top_hit_numbers, 
-                              feature_importance, metrics)
+                              feature_importance, metrics,
+                              TrainingType.LSTM.value)
         
     top_hit_numbers = [to_py(x) for x in top_hit_numbers] if top_hit_numbers is not None else []
+    return X_new, top_hit_numbers
 
+
+
+@app.route('/api/lstm_predict_next_draw', methods=['GET'])
+def train_LSTM_model():
+    lotto_id = int(request.args.get('lotto_name', 1))
+    to_draw_number = int(request.args.get('drawNumber', 1))
+    version = 1   # ← change when retraining logic changes
+    num_range = get_lotto_number_range(lotto_name=lotto_id)
+
+    X_new, top_hit_numbers = training_model_lstm(lotto_id, to_draw_number, version)
+    
     # save the result to Plot image
     img_base64 = plot(X_new, num_range, width=10, height=3)
     img_base64_2 = plot_seaborn(X_new, num_range, width=10, height=3)
     
     # Send the base64 image as JSON
-    return jsonify({'numbers':  list(top_hit_numbers), 'image': img_base64, 'image2': img_base64_2})
+    return jsonify({'numbers':  top_hit_numbers, 'image': img_base64, 'image2': img_base64_2})
         
 
 
@@ -353,8 +358,11 @@ def get_data_4():
         drawNumber = get_target_draw_number(lotto_name)
     start_index = (page_number - 1) * page_size
 
-    return retrieve_data(lotto_name, page_size, number_range, start_index, drawNumber), 200
+    result = retrieve_data(lotto_name, page_size, number_range, start_index, drawNumber)
+        
+    data = getNumberFrequency(result)
     
+    return jsonify({'data': data}), 200
 
 
 @app.route('/api/lotto/predict', methods=['GET'])
@@ -362,9 +370,12 @@ def get_data_5():
     lotto_name = int(request.args.get('lotto_name', 1))
     number_range = get_lotto_number_range(lotto_name)
     drawNumber = int(request.args.get('drawNumber', 1))
-    page_size = 1
+    page_size = int(request.args.get('page_size', 10))
     start_index = 0
-    return retrieve_data(lotto_name, page_size, number_range, start_index, drawNumber)
+    data = retrieve_data(lotto_name, page_size, number_range, start_index, drawNumber)
+    numbers = getNumberFrequency(data)
+    
+    return numbers, 200
 
 
 @app.route('/api/openai', methods=['GET'])
@@ -376,6 +387,43 @@ def get_from_openai():
 
     return get_string_response()
 
+
+def getNumberFrequency(alist):
+
+    json_obj = alist.get_json()
+    jdata = json_obj['data']
+    
+    # Oldest -> newest
+    sorted_list = sorted(
+        jdata,
+        key=lambda x: x['DrawNumber']
+    )
+
+    number_stats = {}
+
+    for da in sorted_list:
+
+        for d in da['Numbers']:
+            number = d['Value']
+
+            # If this number has not been seen yet
+            if number not in number_stats:
+                number_stats[number] = 0
+
+            # Increase frequency if the number was hit
+            if d['IsHit']:
+                number_stats[number] += 1
+
+            # Frequency as of THIS draw
+            d['Frequency'] = number_stats[number]
+
+    # Return newest -> oldest
+    return sorted(
+        sorted_list,
+        key=lambda x: x['DrawNumber'],
+        reverse=True
+    )
+   
 
 @app.route('/api/lotto/potential_draws', methods=['POST'])
 def potential_draws():
@@ -391,16 +439,14 @@ def potential_draws():
     start_index = 0
 
     result = retrieve_data(
-        lotto_name, total_page_size, number_range, start_index, drawNumber
+        lotto_name, page_size, number_range, start_index, drawNumber
     )
 
-    json_obj = result.get_json()
-    draws = json_obj['data']
+    draws = getNumberFrequency(result)
     
     columns = int(request.args.get('columns', 6))
-
     potential_draws = PotentialDraws(draws, columns, page_size)
-
+    
     data = potential_draws.next_potential_draws()
     #logging.debug(f"Data received: {data}")
     for da in data:
@@ -409,6 +455,54 @@ def potential_draws():
 
     #logging.debug(f"Final data: {data}")
     return [arr for arr in data if arr]
+
+
+@app.route('/api/lotto/matching_target_draw', methods=['POST'])
+def matching_target_draw():  
+    
+    data = request.get_json()
+
+    lotto_name = int(data.get('lotto_name', 1))
+    draw_number = int(data.get('draw_number', 1))
+    num_matches = int(data.get('num_matches', 3))
+    tickets = data.get('tickets', [])
+    
+    last_draw_number = get_last_draw(lotto_name)
+    canMatch = True
+    if(draw_number + 1 > last_draw_number):
+        canMatch = False
+    else:
+        target_draw = get_target_draw(lotto_name, draw_number + 1)        
+    
+
+    if (not canMatch):
+        return jsonify({'matching_results': [], 'canMatch': canMatch})
+
+    #number_range = get_lotto_number_range(lotto_name)
+    
+    
+    matched = search_matching_tickets(tickets, num_matches, target_draw)
+    
+    # process result
+    return jsonify({'matching_results': matched, 'canMatch': canMatch})
+    
+    
+
+def search_matching_tickets(tickets, num_matches, target_draw):
+    results = []
+    target_set = set(target_draw)
+
+    for ticket in tickets:
+        matched = set(ticket) & target_set
+
+        if len(matched) >= num_matches:
+            results.append({
+                "ticket":  " ".join(f"{n:02d}" for n in ticket),
+                "matches": len(matched),
+                "matched_numbers": " ".join(f"{n:02d}" for n in sorted(matched))
+            })
+    
+    return {"target_draw": " ".join(f"{n:02d}" for n in target_draw), "matches": results}
 
 
 @app.route('/api/lotto/potential_numbers', methods=['POST'])
@@ -426,7 +520,7 @@ def potential_numbers():
     start_index = 0
 
     result = retrieve_data(
-        lotto_name, total_page_size, number_range, start_index, drawNumber
+        lotto_name, page_size, number_range, start_index, drawNumber
     )
 
     # Decode the byte string to a regular string
@@ -611,6 +705,7 @@ def retrieve_data(lotto_name, page_size, number_range, start_index, drawNumber):
                 'TotalHits': number.TotalHits,
                 'Probability': number.Probability,
                 'NumberOfAppearing': number.NumberOfAppearing,
+                'Frequency': number.Frequency,
             }
         )
         if len(numbers_dict[number.LottoType.DrawNumber]) == number_range:
@@ -685,9 +780,115 @@ def get_past_draws(lotto_name, page_size, number_range, start_index, drawNumber)
     
     return data #jsonify({'data': data})
 
-    
-    
 
+def get_target_draw(lotto_name, drawNumber) -> Response:
+    
+    Table_Mapping = {
+        1: BC49,
+        2: Lotto649,
+        3: LottoMax,
+        4: DailyGrand,
+        5: DailyGrand_GrandNumber,
+    }
+    
+    Column_Mapping = {
+        1: 6,
+        2: 6,
+        3: 7,
+        4: 5,
+        5: 1,
+    }
+    
+    # Validate lotto_name
+    if lotto_name not in Table_Mapping:
+        return jsonify({'message': 'Invalid lotto name'})
+
+    # Get the model class
+    model = Table_Mapping[lotto_name]
+    number_range = Column_Mapping[lotto_name]
+    
+    number_columns = [
+        getattr(model, f"Number{i}")
+        for i in range(1, number_range + 1)
+    ]
+    if not (
+        data := (
+                model.query
+                .with_entities(*number_columns)
+                .filter(model.DrawNumber == drawNumber)
+                .all()
+            )
+    ):
+        return jsonify({'message': 'No data found'})
+    
+    
+    return data[0] #jsonify({'data': data[0]})
+
+def get_last_draw(lotto_name) -> int:
+    
+    Table_Mapping = {
+        1: BC49,
+        2: Lotto649,
+        3: LottoMax,
+        4: DailyGrand,
+        5: DailyGrand_GrandNumber,
+    }
+        
+    # Validate lotto_name
+    if lotto_name not in Table_Mapping:
+        return 0
+
+    # Get the model class
+    model = Table_Mapping[lotto_name]
+    return (
+        data.DrawNumber
+        if (
+            data := (
+                model.query
+                .order_by(model.DrawNumber.desc())
+                .first()
+            )
+        )
+        else 0
+    )
+
+
+
+def get_draws(lotto_name, start_draw, target_draw) -> Response:
+    
+    Table_Mapping = {
+        1: BC49,
+        2: Lotto649,
+        3: LottoMax,
+        4: DailyGrand,
+        5: DailyGrand_GrandNumber,
+    }
+    
+    # Validate lotto_name
+    if lotto_name not in Table_Mapping:
+        return jsonify({'message': 'Invalid lotto name'})
+
+    # Get the model class
+    model = Table_Mapping[lotto_name]
+    
+    if not (
+        data := (
+            model.query
+            .filter(
+                model.DrawNumber >= start_draw,
+                model.DrawNumber <= target_draw
+            )
+        )
+    ):
+        return jsonify({'message': 'No data found'})
+    
+    
+    return data #jsonify({'data': data})
+
+
+    
+from typing import cast
+from sqlalchemy.orm.attributes import InstrumentedAttribute
 def get_target_draw_number(lotto_name):
     last_draw = (
         LottoType.query.join(
@@ -695,10 +896,12 @@ def get_target_draw_number(lotto_name):
         )  # Adjust the join condition based on your actual model
         .filter(LottoType.LottoName == lotto_name)
         .options(
-            joinedload(LottoType.numbers)
-        )  # Adjust based on your actual relationships
+            joinedload(cast(InstrumentedAttribute, LottoType.numbers))
+       )  
+       
+       # Adjust based on your actual relationships
         .order_by(desc(LottoType.DrawNumber))
-        .first()
+        .first_or_404()
     )
     return last_draw.DrawNumber
 

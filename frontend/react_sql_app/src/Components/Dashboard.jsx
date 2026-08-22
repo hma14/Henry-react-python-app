@@ -129,6 +129,8 @@ const Dashboard = () => {
     lottoName +
     "&columns=" +
     lottoColumns +
+    "&page_size=" +
+    pageSize +
     "&drawNumber=" +
     drawNumber;
 
@@ -224,6 +226,8 @@ const Dashboard = () => {
   const url31 = `${BASE_URL}/images/upload`;
   const url32 = `${BASE_URL}/images/uploads`;
   const url33 = `${BASE_URL}/images`;
+
+  const url34 = `${BASE_URL}/api/lotto/matching_target_draw`;
 
   useEffect(() => {
     const getCurrentDrawNumber = async () => {
@@ -334,7 +338,7 @@ const Dashboard = () => {
     dragdrop_upload_image: "Drag & Drop Upload",
     image_gallery: "AI Image Gallery",
     edit_image: "Edit image (Inpaint)",
-    kaia_countdown: "Kaia Birth Date Countdown",
+    kaia_countdown: "Kaia age counting",
   };
 
   const handleChange2 = (value) => {
@@ -377,9 +381,11 @@ const Dashboard = () => {
           <PredictDraws
             endpoint={url5}
             endpoint2={url9}
+            endpoint3={url34}
             columns={potentialColumns}
             rows={pageSize}
             drawNumber={drawNumber}
+            lottoName={lottoName}
           />
         );
       case "potentialNumbers":
