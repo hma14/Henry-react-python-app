@@ -354,7 +354,7 @@ def train_LSTM_model():
 
 
 @app.route('/api/lotto/allNumbers', methods=['GET'])
-@require_access_token
+@require_access_token       
 def get_data_4():
     lotto_name = int(request.args.get('lotto_name', 1))
     number_range = get_lotto_number_range(lotto_name)
@@ -724,6 +724,16 @@ def generateAiImage():
     except Exception as e:
         return jsonify({"error": str(e)}), 500
 
+
+############
+#  AI Assistant API
+############
+
+
+
+@app.get("/api/health")
+def health():
+    return {"status": "ok", "service": "lottotry-ai-backend"}
 
 
 def retrieve_data(lotto_name, page_size, number_range, start_index, drawNumber):

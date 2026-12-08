@@ -28,6 +28,9 @@ import DragDropUpload from "./DragDropUpload";
 import ImageGallery from "./ImageGallery";
 import RandomGeneratedDraws from "./RandomGeneratedDraws";
 import DrawNumberControl from "./DrawNumberControl ";
+import AiAssistant from "../ai-assistant/AiAssistant";
+import { NavLink } from "react-router-dom";
+import "@fortawesome/fontawesome-free/css/all.min.css";
 
 import {
   AppBar,
@@ -337,9 +340,10 @@ const Dashboard = () => {
     predictDraws: "Predict Next Draw",
     randomGeneratedDraws: "Random Generated Draws",
     potentialNumbers: "Get Potential Hit Numbers for Next Draw",
-    AiAnalysis: "Gen Draws & AI Analysis",
+    AiAnalysis: "Gen Draws & 🤖 AI Analysis",
     pastDraws: "Past Draws Distribution",
     openai_saying: "OpenAI Says",
+    AiAssistant: "🤖 AI Assistant",
   };
 
   const aiTrainingOptionLabels = {
@@ -350,10 +354,10 @@ const Dashboard = () => {
   };
 
   const aiImageOptions = {
-    generate_image: "Generate DALL·E-3 image",
+    generate_image: "🤖 Generate Image",
     upload_image: "Upload image",
     dragdrop_upload_image: "Drag & Drop Upload",
-    image_gallery: "AI Image Gallery",
+    image_gallery: "🤖 Image Gallery",
     edit_image: "Edit image (Inpaint)",
     kaia_countdown: "Kaia age counting",
   };
@@ -437,6 +441,8 @@ const Dashboard = () => {
             columns={potentialColumns}
           />
         );
+      case "AiAssistant":
+        return <AiAssistant />;
       case "generate_image":
         if (allowedRoles.includes(role)) {
           return <DalleImageGenerator endpoint={url29} />;
@@ -605,49 +611,36 @@ const Dashboard = () => {
                         </span>
                       </div>
                     </li>
-                    <li>
-                      <DrawNumberControl
-                        drawNumber={drawNumber}
-                        setDrawNumber={setDrawNumber}
-                        currentDrawNumber={currentDrawNumber}
-                      />
-                    </li>
-                    {/* <li className="nav-item">
-                      <div className="margin-left mt-1 row  dropdown-width">
-                        <div className="col-md-6 mt-1">
-                          <label
-                            htmlFor="textInput"
-                            className="bg-info text-white ps-3 fw-bold"
-                          >
-                            Current Draw
-                          </label>
-                        </div>
-                        <TextField
-                          type="number"
-                          sx={{
-                            width: 100, // Width of the text field
-                            padding: "0px",
-                            borderRadius: "1px",
-                            "& .MuiInputBase-input": {
-                              color: "red", // Text color
-                              fontWeight: "bold", // Make text bold
-                              fontSize: "16px", // Text size
-                              textAlign: "center", // Align text to center
-                              fontStyle: "italic",
-                              background: "lightYellow",
-                              overflow: "auto",
-                              padding: "5px",
-                            },
-                          }}
-                          id="numberInput"
-                          name="numberInput"
-                          value={drawNumber}
-                          onInput={handleDrawNumberChange}
+                    <li className="nav-item">
+                      <div className="mt-1 margin-right fw-bold dropdown-width">
+                        <DrawNumberControl
+                          drawNumber={drawNumber}
+                          setDrawNumber={setDrawNumber}
+                          currentDrawNumber={currentDrawNumber}
                         />
                       </div>
-                    </li> */}
+                    </li>
+
+                    {/*                     
                     <li className="nav-item">
-                      <div className="mt-1 margin-left margin-right fw-bold">
+                      <div className="mt-1  margin-right fw-bold">
+                        <NavLink
+                          to="/ai-assistant"
+                          className={({ isActive }) =>
+                            `btn bg-info text-white ps-2 fw-bolder margin-right  ${
+                              isActive ? "active" : ""
+                            }`
+                          }
+                        >
+                          <i className="fas fa-robot me-2"></i>
+                          Assistant
+                        </NavLink>
+                      </div>
+                    </li>
+                    */}
+
+                    <li className="nav-item">
+                      <div className="mt-1  margin-right fw-bold">
                         <select
                           className="dropdown btn bg-info text-white dropdown-toggle ps-4 fw-bolder margin-right"
                           value={selectedAiOption}
@@ -661,7 +654,7 @@ const Dashboard = () => {
                           }}
                         >
                           <option value="" disabled hidden>
-                            AI Generated Image
+                            🤖 Generated Image
                           </option>
                           {Object.keys(aiImageOptions).map((item, index) => (
                             <option key={index} value={item}>
