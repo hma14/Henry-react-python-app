@@ -13,6 +13,7 @@ import CircularProgress from "@mui/material/CircularProgress";
 import { ClipLoader } from "react-spinners";
 import { useLocation } from "react-router-dom";
 import EmailConfirmation from "./Components/EmailConfirmation";
+import AiAssistant from "./ai-assistant/AiAssistant";
 
 const App = () => {
   const location = useLocation();
@@ -144,6 +145,7 @@ const App = () => {
         />
         {/* Catch-all for undefined routes */}
         <Route path="*" element={<div>404 - Page Not Found</div>} />
+        <Route path="/ai-assistant" element={<AiAssistant />} />
       </Routes>
     </div>
   );
