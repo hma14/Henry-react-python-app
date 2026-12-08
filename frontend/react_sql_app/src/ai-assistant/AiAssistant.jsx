@@ -14,7 +14,8 @@ import {
 
 import "./style.css";
 
-const API = "http://127.0.0.1:8000";
+//const API = "http://127.0.0.1:8000";
+const API = "/ai-api";
 
 async function getJson(path) {
   const response = await fetch(`${API}${path}`);

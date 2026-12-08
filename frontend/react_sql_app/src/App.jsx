@@ -145,7 +145,10 @@ const App = () => {
         />
         {/* Catch-all for undefined routes */}
         <Route path="*" element={<div>404 - Page Not Found</div>} />
-        <Route path="/ai-assistant" element={<AiAssistant />} />
+        <Route path="/ai-assistant" element={<div style={{ color: "red", padding: "30px", fontSize: "24px" }}>
+          AI Assistant Route Works!
+          <AiAssistant />
+        </div>} />
       </Routes>
     </div>
   );
