@@ -53,6 +53,7 @@ import {
 } from "@mui/material";
 import ArrowDropDownIcon from "@mui/icons-material/ArrowDropDown";
 import { info } from "autoprefixer";
+import KaiaCountdown from "./KaiaCountdown";
 
 //export const BASE_URL = "http://127.0.0.1:5001";
 export const BASE_URL = "http://ep.lottotry.com:5001";
@@ -244,7 +245,7 @@ const Dashboard = () => {
 
   const url31 = `${BASE_URL}/images/upload`;
   const url32 = `${BASE_URL}/images/uploads`;
-  const url33 = `${BASE_URL}/images`;
+  const url33 = `${BASE_URL}/images/`;
 
   const url34 = `${BASE_URL}/api/lotto/matching_target_draw`;
 
@@ -459,6 +460,8 @@ const Dashboard = () => {
         return <DragDropUpload endpoint={url32} />;
       case "image_gallery":
         return <ImageGallery endpoint={url33} />;
+      case "kaia_countdown":
+        return <KaiaCountdown />;
       case "edit_image":
         if (allowedRoles.includes(role)) {
           return <ImageEditor endpoint={url30} />;
@@ -646,11 +649,7 @@ const Dashboard = () => {
                           value={selectedAiOption}
                           //onChange={(e) => handleChange2(e.target.value)}
                           onChange={(e) => {
-                            if (e.target.value === "kaia_countdown") {
-                              window.location.href = e.target.value + ".html";
-                            } else {
-                              return handleChange2(e.target.value);
-                            }
+                            return handleChange2(e.target.value);
                           }}
                         >
                           <option value="" disabled hidden>

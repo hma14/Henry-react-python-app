@@ -80,6 +80,7 @@ PLOT_FOLDER = 'static/plots'
 # frontend url: http://ai.lottotry.com
 # CORS(app, resources={r'/api/*': {'origins': 'http://ai.lottotry.com'}})
 
+
 # Load configuration based on environment variable
 config_mode = os.getenv('FLASK_ENV', 'development')
 if config_mode == 'production':
@@ -87,6 +88,22 @@ if config_mode == 'production':
 else:
     app.config.from_object('config_dev.Config')
 CORS(app)
+
+""" CORS(
+    app,
+    resources={
+        r"/*": {
+            "origins": [
+                "http://localhost:3000",
+                "http://localhost:5173",
+                "http://ai.lottotry.com"
+            ]
+        }
+    },
+    allow_headers=["Content-Type", "Authorization"],
+    methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"]
+)
+ """
 
 #CORS(app, resources={r'/api/*': {'origins': 'http://ai.lottotry.com'}})
 
