@@ -87,9 +87,9 @@ if config_mode == 'production':
     app.config.from_object('config_prod.Config')
 else:
     app.config.from_object('config_dev.Config')
-CORS(app)
+#CORS(app)
 
-""" CORS(
+CORS(
     app,
     resources={
         r"/*": {
@@ -103,7 +103,6 @@ CORS(app)
     allow_headers=["Content-Type", "Authorization"],
     methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"]
 )
- """
 
 #CORS(app, resources={r'/api/*': {'origins': 'http://ai.lottotry.com'}})
 

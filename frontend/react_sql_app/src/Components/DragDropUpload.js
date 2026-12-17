@@ -40,6 +40,7 @@ export default function DragDropUpload({ endpoint }) {
   const onFileChange = (e) => {
     const selectedFiles = Array.from(e.target.files);
     setFiles((prev) => [...prev, ...selectedFiles]);
+    e.target.value = "";
   };
 
   const removeFile = (index) => {
@@ -102,7 +103,33 @@ export default function DragDropUpload({ endpoint }) {
           onClick={() => document.getElementById("multiFileInput").click()}
         >
           {files.length > 0 ? (
-            files.map((file) => <p>{file.name}</p>)
+            files.map((file, index) => (
+              <Box
+                key={`${file.name}-${file.lastModified}-${index}`}
+                sx={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  mb: 1,
+                  p: 1,
+                  border: "1px solid #ddd",
+                  borderRadius: 2,
+                }}
+              >
+                <Typography variant="body2">{file.name}</Typography>
+
+                <Button
+                  size="small"
+                  color="error"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    removeFile(index);
+                  }}
+                >
+                  Remove
+                </Button>
+              </Box>
+            ))
           ) : (
             <p>Drag & drop images here, or click to select</p>
           )}
@@ -148,7 +175,6 @@ export default function DragDropUpload({ endpoint }) {
             />
 
             <IconButton
-              type="submit"
               sx={{
                 ml: 1,
                 bgcolor: "Highlight", // ChatGPT green
@@ -157,7 +183,8 @@ export default function DragDropUpload({ endpoint }) {
                 display: "flex",
                 justifyContent: "flex-end",
               }}
-              onClick={onFileChange}
+              type="button"
+              onClick={uploadFiles}
               disabled={isLoading}
             >
               <SendIcon />

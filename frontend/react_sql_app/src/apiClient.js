@@ -1,7 +1,7 @@
 import axios from "axios";
 
 const apiClient = axios.create({
-  //baseURL: "http://localhost:5001",
+  //baseURL: "http://127.0.0.1:5001",
   baseURL: "http://ep.lottotry.com:5001",
 });
 

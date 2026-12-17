@@ -153,8 +153,11 @@ const ApiNumbers = (props) => {
           {data.slice(0, 1).map((row) =>
             [...row.Numbers]
               .sort((a, b) => a.value - b.value)
-              .map((no) => (
-                <th key={no.Value} className={getHeaderBgColor(no)}>
+              .map((no, index) => (
+                <th
+                  key={`${no.Value}-${index}`}
+                  className={getHeaderBgColor(no)}
+                >
                   {no.Value}
                 </th>
               )),
@@ -263,7 +266,7 @@ const ApiNumbers = (props) => {
             {getHeader()}
             <tbody className="fw-bold">
               {data.map((draw, index) => (
-                <tr key={draw.DrawNumber}>
+                <tr key={`${draw.DrawNumber}-${index}-${draw.DrawDate}`}>
                   <td className="text-danger bg-color9 fs-9">{index + 1}</td>
                   <td className="text-warning bg-primary fs-7">
                     {draw.DrawNumber}
