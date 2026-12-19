@@ -2,7 +2,8 @@ import { Navigate } from "react-router-dom";
 import React, { useEffect, useState } from "react";
 import ApiNumbers from "./ApiNumbers";
 import "bootstrap/dist/css/bootstrap.min.css";
-import styled from "styled-components";
+//import styled from "styled-components";
+import styled from "@emotion/styled";
 import apiClient from "../apiClient";
 import "../App.css";
 import "../styles.css";
@@ -54,9 +55,7 @@ import {
 import ArrowDropDownIcon from "@mui/icons-material/ArrowDropDown";
 import { info } from "autoprefixer";
 import KaiaCountdown from "./KaiaCountdown";
-
-//export const BASE_URL = "http://127.0.0.1:5001";
-export const BASE_URL = "http://ep.lottotry.com:5001";
+import { BASE_URL } from "../config/config";
 
 const Styles = styled.div`
   padding: 0rem;

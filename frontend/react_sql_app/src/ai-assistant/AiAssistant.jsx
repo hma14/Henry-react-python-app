@@ -13,12 +13,10 @@ import {
 } from "lucide-react";
 
 import "./style.css";
-
-//const API = "http://127.0.0.1:8000";
-const API = "/ai-api";
+import { AI_API } from "../config/config";
 
 async function getJson(path) {
-  const response = await fetch(`${API}${path}`);
+  const response = await fetch(`${AI_API}${path}`);
   const data = await response.json();
   if (!response.ok) {
     const detail = data.detail;
@@ -152,7 +150,7 @@ export default function AiAssistant() {
     setChatError("");
     setChatBusy(true);
     try {
-      const response = await fetch(`${API}/api/assistant/chat`, {
+      const response = await fetch(`${AI_API}/api/assistant/chat`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -234,7 +232,7 @@ export default function AiAssistant() {
         <section className="cards">
           <div className="card">
             <div className="card-head">
-              <span>Backend API</span>
+              <span>Backend AI_API</span>
               <Activity size={19} />
             </div>
             <div className="status">
@@ -714,7 +712,7 @@ export default function AiAssistant() {
           <p className="footnote">
             The assistant retrieves read-only historical data through approved
             backend functions. Historical patterns do not predict future
-            independent lottery draws. DeepSeek API usage may incur charges
+            independent lottery draws. DeepSeek AI_API usage may incur charges
             under your DeepSeek account.
           </p>
         </section>

@@ -89,6 +89,8 @@ else:
     app.config.from_object('config_dev.Config')
 #CORS(app)
 
+
+
 CORS(
     app,
     resources={

@@ -167,10 +167,11 @@ const ApiNumbers = (props) => {
     );
   };
 
-  const getColors = (number) => {
+  const getColors = (number, key) => {
     if (number.IsHit === true) {
       return (
         <td
+          key={key}
           className={classNames(
             "bg-color",
             { "my-color-1 bg-color12": number.IsBonusNumber },
@@ -216,7 +217,7 @@ const ApiNumbers = (props) => {
       );
     } else {
       return (
-        <td className={getBgColors(sortType, number)}>
+        <td key={key} className={getBgColors(sortType, number)}>
           {number.Value}
           <br />(
           <span
@@ -266,7 +267,7 @@ const ApiNumbers = (props) => {
             {getHeader()}
             <tbody className="fw-bold">
               {data.map((draw, index) => (
-                <tr key={`${draw.DrawNumber}-${index}-${draw.DrawDate}`}>
+                <tr key={`${draw.DrawNumber}-${draw.DrawDate}-${index}`}>
                   <td className="text-danger bg-color9 fs-9">{index + 1}</td>
                   <td className="text-warning bg-primary fs-7">
                     {draw.DrawNumber}
@@ -282,7 +283,9 @@ const ApiNumbers = (props) => {
                           : a.Frequency - b.Frequency
                         : a[sortProperty] - b[sortProperty],
                     )
-                    .map((no) => getColors(no))}
+                    .map((no, index) =>
+                      getColors(no, `${draw.DrawNumber}-${no.Value}-${index}`),
+                    )}
                 </tr>
               ))}
             </tbody>

@@ -1,8 +1,9 @@
 import axios from "axios";
+import { BASE_URL } from "./config/config";
 
+console.log("BASE_URL:", BASE_URL);
 const apiClient = axios.create({
-  //baseURL: "http://127.0.0.1:5001",
-  baseURL: "http://ep.lottotry.com:5001",
+  baseURL: BASE_URL,
 });
 
 apiClient.interceptors.request.use((config) => {
@@ -45,9 +46,37 @@ apiClient.interceptors.response.use(
           },*/
         );
 
-        const newAccessToken = response.data.accessToken;
+        /*  const newAccessToken = response.data.accessToken;
 
         // Save new token
+        localStorage.setItem("accessToken", newAccessToken); */
+
+        const newAccessToken = response.data.accessToken;
+
+        console.log("Refresh HTTP status:", response.status);
+        console.log("Refresh successful:", !!newAccessToken);
+
+        if (!newAccessToken) {
+          throw new Error("Refresh response did not contain accessToken");
+        }
+
+        // Decode expiration for debugging (do not print the token)
+        const payload = JSON.parse(
+          atob(
+            newAccessToken
+              .split(".")[1]
+              .replace(/-/g, "+")
+              .replace(/_/g, "/"),
+          ),
+        );
+
+        console.log("New token expires:", new Date(payload.exp * 1000));
+        console.log("Current time:", new Date());
+        console.log(
+          "New token already expired:",
+          Date.now() >= payload.exp * 1000,
+        );
+
         localStorage.setItem("accessToken", newAccessToken);
 
         // IMPORTANT:
